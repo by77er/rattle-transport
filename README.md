@@ -1,4 +1,81 @@
 # rattle-transport
 
-One trait for [Rattle](https://github.com/anthropics/rattle): `Transport`, a stream of bytes both ways, such as a TCP socket or a TLS
-session. Protocols are written for any `Transport`, and whatever carries bytes implements it, so neither needs to know the other.
+One trait for [Rattle](https://github.com/anthropics/rattle): `Transport`, a stream of bytes both ways, such as a TCP socket or a
+TLS session. Protocols are written for any `Transport`, and whatever carries bytes implements it, so neither needs to know the
+other. [rattle-h2](https://github.com/by77er/rattle-h2) and [rattle-tls](https://github.com/by77er/rattle-tls) use it.
+
+**This is a research project.** It is unofficial, and not affiliated with or endorsed by Anthropic. It is built on Rattle, a
+research preview with known holes, and isn't meant for production.
+
+## The trait
+
+```rust
+pub trait Transport {
+    fn poll_read(&mut self, context: &mut Context<'_>, buffer: &mut [u8]) -> Poll<io::Result<usize>>;
+    fn poll_write(&mut self, context: &mut Context<'_>, bytes: &[u8]) -> Poll<io::Result<usize>>;
+    fn poll_flush(&mut self, context: &mut Context<'_>) -> Poll<io::Result<()>>;
+    fn poll_close(&mut self, context: &mut Context<'_>) -> Poll<io::Result<()>>;
+}
+```
+
+What each implementation promises:
+
+- `poll_read` gives at most as many bytes as the buffer holds, and none only at the end. Each implementation has to prove that
+  part of its contract.
+- `poll_write` takes at most the bytes that it was given, also proved. They go out now or at the next `poll_flush`.
+- `poll_close` flushes, and tells the other end that no more bytes come. Reading can go on.
+- A method that gives `Pending` has kept the waker, and calls it when it's worth asking again.
+- After an error, every later call in that direction gives one too. Reading is one direction; writing, flushing and closing are
+  the other. After a failed write, reading may go on, so a protocol can still learn why the other end left.
+
+## An implementation
+
+A TCP socket of [rattle-async](https://github.com/by77er/rattle-async), whose own `poll_read` and `poll_write` already say the same:
+
+```rust
+use rattle_async::net::TcpStream;
+use rattle_transport::Transport;
+use std::io;
+use std::task::{Context, Poll};
+
+#[derive(Drop)]
+struct Socket(TcpStream);
+
+impl Transport for Socket {
+    #[partial]
+    #[unconfined]
+    fn poll_read(&mut self, context: &mut Context<'_>, buffer: &mut [u8]) -> Poll<io::Result<usize>> {
+        self.0.poll_read(context, buffer)
+    }
+
+    #[partial]
+    #[unconfined]
+    fn poll_write(&mut self, context: &mut Context<'_>, bytes: &[u8]) -> Poll<io::Result<usize>> {
+        self.0.poll_write(context, bytes)
+    }
+
+    /// A socket keeps nothing back.
+    fn poll_flush(&mut self, _context: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+
+    /// Dropping the socket closes it.
+    fn poll_close(&mut self, _context: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+}
+```
+
+## Build
+
+You need Linux on x86-64 with AVX2, Bazel, and a built checkout of Rattle at commit
+[`3237c1496`](https://github.com/anthropics/rattle/commit/3237c1496bb7566637d2bacf51c67d8c984d4e56), built as its README says, at
+`../ext/rattle/rattle` beside this repository, or named with `--override_module=rattle=/path/to/rattle/rattle`.
+
+```sh
+bazel build //...    # checks the trait and its contracts
+```
+
+## Licence
+
+Apache-2.0, as Rattle.
