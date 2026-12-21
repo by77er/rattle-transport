@@ -1,7 +1,10 @@
-//! What carries a connection's bytes.
+//! What carries a connection's bytes, and where it learns the time.
 #![targets("x86_64-linux")]
 
+use std::boxed::Box;
+use std::future::Future;
 use std::io;
+use std::pin::Pin;
 use std::task::{Context, Poll};
 
 /// A stream of bytes both ways, such as a TCP socket.
@@ -25,4 +28,17 @@ pub trait Transport {
 
     /// Flushes, and tells the other end that no more bytes will come. Reading can go on.
     fn poll_close(&mut self, context: &mut Context<'_>) -> Poll<io::Result<()>>;
+}
+
+/// A future that ends once some time has passed.
+pub type Alarm = Pin<Box<dyn Future<Output = ()> + Drop + Send>>;
+
+/// The time, for a protocol that has to wait for something or give up on it, from whatever runtime is at hand.
+pub trait Clock {
+    /// How many milliseconds have passed since some time that never changes. It never goes back.
+    fn millis(&self) -> u64;
+
+    /// An alarm that rings after this many milliseconds, if this clock can wait. A clock that can't gives none, and then
+    /// whatever would have waited for it waits for something else, or not at all.
+    fn alarm(&self, millis: u64) -> Option<Alarm>;
 }

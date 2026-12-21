@@ -1,8 +1,8 @@
 # rattle-transport
 
-One trait for [Rattle](https://github.com/anthropics/rattle): `Transport`, a stream of bytes both ways, such as a TCP socket or a
+Two traits for [Rattle](https://github.com/anthropics/rattle): `Transport`, a stream of bytes both ways, such as a TCP socket or a
 TLS session. Protocols are written for any `Transport`, and whatever carries bytes implements it, so neither needs to know the
-other. [rattle-h2](https://github.com/by77er/rattle-h2) and [rattle-tls](https://github.com/by77er/rattle-tls) use it.
+other. `Clock` does the same for time. [rattle-h2](https://github.com/by77er/rattle-h2) and [rattle-tls](https://github.com/by77er/rattle-tls) use it.
 
 **This is a research project.** It is unofficial, and not affiliated with or endorsed by Anthropic. It is built on Rattle, a
 research preview with known holes, and isn't meant for production.
@@ -27,6 +27,21 @@ What each implementation promises:
 - A method that gives `Pending` has kept the waker, and calls it when it's worth asking again.
 - After an error, every later call in that direction gives one too. Reading is one direction; writing, flushing and closing are
   the other. After a failed write, reading may go on, so a protocol can still learn why the other end left.
+
+## The clock
+
+```rust
+pub type Alarm = Pin<Box<dyn Future<Output = ()> + Drop + Send>>;
+
+pub trait Clock {
+    fn millis(&self) -> u64;
+    fn alarm(&self, millis: u64) -> Option<Alarm>;
+}
+```
+
+A protocol that has to give up on a quiet peer, or let a limit recover with time, asks a `Clock`, so that it needn't know the
+runtime either. `millis` never goes back. `alarm` gives a future that ends after that many milliseconds, or none from a clock
+that can't wait. With rattle-async, an alarm is `Box::pin(handle.sleep(Duration::from_millis(millis)))`.
 
 ## An implementation
 
