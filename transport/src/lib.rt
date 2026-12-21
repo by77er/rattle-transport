@@ -1,0 +1,27 @@
+//! What carries a connection's bytes.
+#![targets("x86_64-linux")]
+
+use std::io;
+use std::task::{Context, Poll};
+
+/// A stream of bytes both ways, such as a TCP socket.
+///
+/// A method that gives `Pending` has kept the waker of its context, and calls it when it's worth asking again. After an
+/// error, every later call of the same method gives one too. If only writing has failed, reading can still give what the
+/// other end has sent before.
+pub trait Transport {
+    /// Reads at least one byte, or none at the end. A stream that can tell an end in good order from one that was cut
+    /// off gives an error for the second.
+    fn poll_read(&mut self, context: &mut Context<'_>, buffer: &mut [u8]) -> Poll<io::Result<usize>>
+        ensures { (count : ℕ) → result ≡ Ready (Ok count) → count ≤ length buffer.new };
+
+    /// Takes some of the bytes, to write them now or after a flush.
+    fn poll_write(&mut self, context: &mut Context<'_>, bytes: &[u8]) -> Poll<io::Result<usize>>
+        ensures { (count : ℕ) → result ≡ Ready (Ok count) → count ≤ length bytes.now };
+
+    /// Passes on all that `poll_write` has taken. A protocol calls it before it waits for the other end.
+    fn poll_flush(&mut self, context: &mut Context<'_>) -> Poll<io::Result<()>>;
+
+    /// Flushes, and tells the other end that no more bytes will come. Reading can go on.
+    fn poll_close(&mut self, context: &mut Context<'_>) -> Poll<io::Result<()>>;
+}
