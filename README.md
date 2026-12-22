@@ -91,6 +91,15 @@ You need Linux on x86-64 with AVX2, Bazel, and a built checkout of Rattle at com
 bazel build //...    # checks the trait and its contracts
 ```
 
+## Versioning
+
+Releases follow [semantic versioning](https://semver.org): the version is in `MODULE.bazel`, and each release has a tag
+`vX.Y.Z` and a GitHub release. While the version is 0.x, a minor release (0.1 → 0.2) may break what uses it, and a patch
+release (0.1.0 → 0.1.1) only fixes. The public API is the public items of
+`@rattle_transport//transport:rattle_transport` (`Transport`, `Clock` and `Alarm`), the contracts on those items, and
+the labels of those targets. A contract that asks more of its caller, or promises less, is a breaking change. Examples,
+tests and tools may change in any release.
+
 ## Licence
 
 Apache-2.0, as Rattle.
