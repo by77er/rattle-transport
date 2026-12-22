@@ -7,6 +7,8 @@ other. `Clock` does the same for time. [rattle-h2](https://github.com/by77er/rat
 **This is a research project.** It is unofficial, and not affiliated with or endorsed by Anthropic. It is built on Rattle, a
 research preview with known holes, and isn't meant for production.
 
+**Documentation:** [`rattle_transport`](https://by77er.github.io/rattle-doc/rattle_transport/0.1.0/rattle_transport/), made by [rattle-doc](https://github.com/by77er/rattle-doc): each item's contract and whether it is proved.
+
 ## The trait
 
 ```rust
