@@ -1,0 +1,6 @@
+[package]
+name = "rattle_transport"
+version = "0.1.0"
+description = "Traits for a stream of bytes both ways, and for a clock, so that protocols needn't know the runtime"
+license = "Apache-2.0"
+repository = "https://github.com/by77er/rattle-transport"
